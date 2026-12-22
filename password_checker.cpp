@@ -1,64 +1,73 @@
-#include <cctype>
 #include <iostream>
 #include <string>
 
-class Password {
+class PasswordChecker {
 private:
     std::string value;
-
-    bool has(int (*test)(int)) const {
-        for (unsigned char c : value)
-            if (test(c)) return true;
-        return false;
-    }
+    bool lower = false, upper = false, digit = false, symbol = false;
 
 public:
-    void set(const std::string& v) { value = v; }
+    void set(const std::string& v) {
+        value = v;
+        lower = upper = digit = symbol = false;
 
-    std::size_t length() const { return value.length(); }
+        for (char c : value) {
+            if (c >= 'a' && c <= 'z') lower = true;
+            else if (c >= 'A' && c <= 'Z') upper = true;
+            else if (c >= '0' && c <= '9') digit = true;
+            else if (c > ' ' && c <= '~') symbol = true;  // printable ASCII symbols
+        }
+    }
 
     // One point each: length 8+, length 12+, lower, upper, digit, symbol
     int score() const {
-        return (length() >= 8) + (length() >= 12) + has(std::islower)
-             + has(std::isupper) + has(std::isdigit) + has(std::ispunct);
+        return (value.length() >= 8) + (value.length() >= 12)
+             + lower + upper + digit + symbol;
     }
 
     std::string strength() const {
-        if (length() < 8 || score() <= 2) return "Weak";
-        if (score() <= 4) return "Medium";
+        if (value.length() < 8 || score() <= 2) return "Weak";
+        if (value.length() < 12 || score() <= 4) return "Medium";
         return "Strong";
     }
 
     void report() const {
-        std::cout << "\nLength: " << length() << " characters"
+        std::cout << "\nLength: " << value.length() << " characters"
+                  << "\nScore: " << score() << "/6"
                   << "\nStrength: " << strength() << '\n';
 
-        if (length() < 12) std::cout << "- Use at least 12 characters\n";
-        if (!has(std::islower)) std::cout << "- Add a lowercase letter\n";
-        if (!has(std::isupper)) std::cout << "- Add an uppercase letter\n";
-        if (!has(std::isdigit)) std::cout << "- Add a digit\n";
-        if (!has(std::ispunct)) std::cout << "- Add a symbol\n";
+        if (value.length() < 12) std::cout << "- Use at least 12 characters\n";
+        if (!lower)  std::cout << "- Add a lowercase letter\n";
+        if (!upper)  std::cout << "- Add an uppercase letter\n";
+        if (!digit)  std::cout << "- Add a digit\n";
+        if (!symbol) std::cout << "- Add a symbol\n";
     }
 };
 
-class PasswordManager {
+class PasswordApp {
 private:
-    Password password;
+    PasswordChecker checker;
 
 public:
     void run() {
         std::string input, choice;
 
         while (true) {
-            std::cout << "\nEnter a password: ";
-            if (!std::getline(std::cin, input)) return;
+            std::cout << "\nEnter a password (or 'exit' to quit): ";
+            if (!std::getline(std::cin, input) || input == "exit") return;
+
             if (input.empty()) {
                 std::cout << "Password cannot be empty.\n";
                 continue;
             }
 
-            password.set(input);
-            password.report();
+            checker.set(input);
+            checker.report();
+
+            if (checker.strength() == "Weak") {
+                std::cout << "This password is too weak, try another one.\n";
+                continue;
+            }
 
             do {
                 std::cout << "\n1. Use this password\n2. Change it\nChoice: ";
@@ -74,7 +83,7 @@ public:
 };
 
 int main() {
-    PasswordManager manager;
-    manager.run();
+    PasswordApp app;
+    app.run();
     return 0;
 }
